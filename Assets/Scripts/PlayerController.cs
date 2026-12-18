@@ -23,6 +23,7 @@ public class PlayerController : MonoBehaviour
     [Header("Hit flash")]
     [SerializeField] private Color hitColor = new Color(0.35f, 0.35f, 0.35f);
     [SerializeField] private float hitFlashTime = 0.1f;
+    [SerializeField] private float pickupFlashTime = 0.2f;
 
     private int health;
     private Weapon weapon;
@@ -32,6 +33,7 @@ public class PlayerController : MonoBehaviour
     private Vector2 moveInput;
     private float nextShotTime;
     private float flashTimer;
+    private Color flashColor;
 
     // PROTECTED VALUE: the guard keeps health between 0 and maxHealth
     public int Health
@@ -88,6 +90,7 @@ public class PlayerController : MonoBehaviour
         mainCamera = Camera.main;
         nextShotTime = 0f;
         flashTimer = 0f;
+        flashColor = hitColor;
     }
 
     private void Update()
@@ -129,6 +132,7 @@ public class PlayerController : MonoBehaviour
         }
 
         Health = Health - amount;
+        flashColor = hitColor;
         flashTimer = hitFlashTime;
 
         if (!IsAlive)
@@ -146,6 +150,13 @@ public class PlayerController : MonoBehaviour
         }
 
         Health = Health + amount;
+    }
+
+    // Called by every Pickup (in the base class Pickup.Apply): flash in the pickup's color
+    public void Flash(Color color)
+    {
+        flashColor = color;
+        flashTimer = pickupFlashTime;
     }
 
     private void ReadMoveInput()
@@ -232,7 +243,7 @@ public class PlayerController : MonoBehaviour
         if (flashTimer > 0f)
         {
             flashTimer -= Time.deltaTime;
-            spriteRenderer.color = hitColor;
+            spriteRenderer.color = flashColor;
         }
         else
         {
