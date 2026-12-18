@@ -42,6 +42,7 @@ public static class CrusadeAbstractBuilder
         EnsureFolder("Assets", "Art");
         EnsureFolder("Assets", "Prefabs");
         EnsureFolder("Assets", "Scenes");
+        RemoveStep1Leftovers();
 
         // Create the new scene FIRST: switching scenes unloads unused assets,
         // which would break references to prefabs made before the switch.
@@ -51,13 +52,20 @@ public static class CrusadeAbstractBuilder
         Sprite square = MakeSprite("Square", 64, (x, y) => true);
         Sprite triangle = MakeSprite("Triangle", 64, InsideTriangle);
         Sprite circle = MakeSprite("Circle", 32, (x, y) => Dist(x, y) <= 0.5f);
-        Sprite ring = MakeSprite("Ring", 64, (x, y) => { float d = Dist(x, y); return d <= 0.5f && d >= 0.36f; });
+        Sprite disc = MakeSprite("Disc", 64, (x, y) => Dist(x, y) <= 0.5f);
+        Sprite spiral = MakeRainbowSpiral("RainbowSpiral", 128);
         Material material = MakeMaterial();
 
         // ---------- Prefabs ----------
         Bullet bulletPrefab = MakeBulletPrefab(circle, material);
         Enemy enemyPrefab = MakeEnemyPrefab(triangle, material);
-        HealthPickup pickupPrefab = MakePickupPrefab(ring, material);
+        // Step 2: three CHILD classes of Pickup
+        Pickup healthPack = MakePickupPrefab<HealthPack>("HealthPack", disc, material,
+            new Color(0.2f, 1f, 0.35f), 25, 0.55f, 10f, 4f, 0.1f);
+        Pickup mine = MakePickupPrefab<Mine>("Mine", disc, material,
+            new Color(1f, 0.15f, 0.15f), 25, 0.55f, 14f, 9f, 0.15f);
+        Pickup scoreOrb = MakePickupPrefab<ScoreOrb>("ScoreOrb", spiral, material,
+            Color.white, 50, 0.6f, 8f, 5f, 0.2f);
 
         // ---------- Scene ----------
         GameObject cameraObject = new GameObject("Main Camera");
@@ -125,8 +133,9 @@ public static class CrusadeAbstractBuilder
 
         GameObject pickupSpawnerObject = new GameObject("PickupSpawner");
         PickupSpawner pickupSpawner = pickupSpawnerObject.AddComponent<PickupSpawner>();
-        SetField(pickupSpawner, "pickupPrefab", pickupPrefab);
+        SetArray(pickupSpawner, "pickupPrefabs", new Object[] { healthPack, mine, scoreOrb });
         SetField(pickupSpawner, "player", player);
+        SetField(pickupSpawner, "gameManager", gameManager);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -171,16 +180,44 @@ public static class CrusadeAbstractBuilder
         return SavePrefab(go, "Enemy").GetComponent<Enemy>();
     }
 
-    private static HealthPickup MakePickupPrefab(Sprite sprite, Material material)
+    private static Pickup MakePickupPrefab<T>(string name, Sprite sprite, Material material, Color color,
+        int amount, float scale, float lifetime, float pulseSpeed, float pulseSize) where T : Pickup
     {
-        GameObject go = new GameObject("HealthPickup");
-        go.transform.localScale = Vector3.one * 0.6f;
+        GameObject go = new GameObject(name);
+        go.transform.localScale = Vector3.one * scale;
         AddSprite(go, sprite, material, 0);
         CircleCollider2D collider = go.AddComponent<CircleCollider2D>();
         collider.isTrigger = true;
         collider.radius = 0.5f;
-        go.AddComponent<HealthPickup>();
-        return SavePrefab(go, "HealthPickup").GetComponent<HealthPickup>();
+        T pickup = go.AddComponent<T>();
+
+        SerializedObject so = new SerializedObject(pickup);
+        so.FindProperty("amount").intValue = amount;
+        so.FindProperty("color").colorValue = color;
+        so.FindProperty("lifetime").floatValue = lifetime;
+        so.FindProperty("pulseSpeed").floatValue = pulseSpeed;
+        so.FindProperty("pulseSize").floatValue = pulseSize;
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        return SavePrefab(go, name).GetComponent<Pickup>();
+    }
+
+    // Removes what Step 2 replaced (the old HealthPickup script, prefab and ring sprite)
+    private static void RemoveStep1Leftovers()
+    {
+        string[] oldAssets =
+        {
+            PrefabFolder + "/HealthPickup.prefab",
+            ArtFolder + "/Ring.png",
+            "Assets/Scripts/HealthPickup.cs"
+        };
+        foreach (string path in oldAssets)
+        {
+            if (AssetDatabase.LoadMainAssetAtPath(path) != null)
+            {
+                AssetDatabase.DeleteAsset(path);
+            }
+        }
     }
 
     private static GameObject SavePrefab(GameObject go, string name)
@@ -213,6 +250,18 @@ public static class CrusadeAbstractBuilder
             return;
         }
         property.objectReferenceValue = value;
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void SetArray(Object target, string fieldName, Object[] values)
+    {
+        SerializedObject so = new SerializedObject(target);
+        SerializedProperty property = so.FindProperty(fieldName);
+        property.arraySize = values.Length;
+        for (int i = 0; i < values.Length; i++)
+        {
+            property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+        }
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -282,6 +331,46 @@ public static class CrusadeAbstractBuilder
             }
         }
 
+        return SaveSprite(path, texture, size);
+    }
+
+    // A rainbow spiral: the hue changes with the angle and the distance from the center
+    private static Sprite MakeRainbowSpiral(string name, int size)
+    {
+        string path = ArtFolder + "/" + name + ".png";
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        const int samples = 4;
+
+        for (int py = 0; py < size; py++)
+        {
+            for (int px = 0; px < size; px++)
+            {
+                int hits = 0;
+                for (int sy = 0; sy < samples; sy++)
+                {
+                    for (int sx = 0; sx < samples; sx++)
+                    {
+                        float sxp = (px + (sx + 0.5f) / samples) / size;
+                        float syp = (py + (sy + 0.5f) / samples) / size;
+                        if (Dist(sxp, syp) <= 0.5f) hits++;
+                    }
+                }
+                float x = (px + 0.5f) / size - 0.5f;
+                float y = (py + 0.5f) / size - 0.5f;
+                float angle = Mathf.Atan2(y, x) / (2f * Mathf.PI) + 0.5f;
+                float radius = Mathf.Sqrt(x * x + y * y);
+                float hue = Mathf.Repeat(angle * 2f + radius * 4f, 1f);
+                Color c = Color.HSVToRGB(hue, 1f, 1f);
+                c.a = hits / (float)(samples * samples);
+                texture.SetPixel(px, py, c);
+            }
+        }
+
+        return SaveSprite(path, texture, size);
+    }
+
+    private static Sprite SaveSprite(string path, Texture2D texture, int size)
+    {
         File.WriteAllBytes(path, texture.EncodeToPNG());
         Object.DestroyImmediate(texture);
         AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
