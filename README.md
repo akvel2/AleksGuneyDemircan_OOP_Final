@@ -11,33 +11,36 @@
 | Shoot   | Left mouse button or Space  |
 | Restart | R (after game over)         |
 
-## OOP roles
+## OOP map
 
-- **Main character** = `PlayerController` (the white square, keyboard movement, `[SerializeField]` private fields, start values set in `Start()`)
-- **Protected value** = `Health` in `PlayerController` (setter guard keeps it between 0 and `maxHealth`; calculated property `IsAlive`)
-- **Decreases it** = `Enemy` (white triangles that chase the player and call `TakeDamage()` on contact) and `Mine` (red circle)
-- **Increases it** = `HealthPack` (green circle that calls `Heal()` when touched)
-- **Data class** = `Weapon(name, damage, bulletSpeed, shotsPerSecond)`, a normal C# class created with `new Weapon(...)` in `PlayerController.Start()`; it also has a calculated `Cooldown` property
+| # | Checklist item | Where (file / class) | Concept from class |
+|---|----------------|----------------------|--------------------|
+| 1 | All fields private, `protected` or `[SerializeField] private` | Every script in `Assets/Scripts` | Encapsulation |
+| 1 | Properties with a guard in the setter | `PlayerController.cs` / `PlayerController`: `Health` (0 to `maxHealth`)<br>`Enemy.cs` / `Enemy`: `HitPoints`<br>`GameManager.cs` / `GameManager`: `Score`<br>`EnemySpawner.cs` / `EnemySpawner`: `CurrentInterval`<br>`Weapon.cs` / `Weapon`: `Name`, `Damage`, `BulletSpeed`, `ShotsPerSecond` | Encapsulation, properties |
+| 2 | Normal C# class with a constructor with parameters | `Weapon.cs` / `Weapon`, created with `new Weapon(...)` in `PlayerController.Start()` | Classes and objects, constructor |
+| 3 | 1 base class and 3 child classes | Base: `Pickup.cs` / `Pickup`<br>Children: `HealthPack.cs` / `HealthPack`, `Mine.cs` / `Mine`, `ScoreOrb.cs` / `ScoreOrb` | Inheritance |
+| 4 | Virtual / override method called through a list of the base type | `Pickup.cs`: `virtual Animate()`<br>`ScoreOrb.cs`: `override Animate()`, which also calls `base.Animate()`<br>`PickupSpawner.cs` / `PickupSpawner`: `List<Pickup> activePickups`, called in `AnimatePickups()` | Polymorphism |
+| 5 | Abstract base class with an abstract method | `Pickup.cs` / `abstract class Pickup`, `abstract void Apply(PlayerController player)`, overridden by all 3 children | Abstraction |
+| 5 | Interface used in at least 2 classes | `IDamageable.cs` / `IDamageable`, implemented by `PlayerController` and `Enemy`, used by `Bullet` to damage whatever it hits | Interfaces |
+| 6 | At least 6 own classes, each with one job | 11 classes, listed below | Single responsibility |
 
-## Step 2: inheritance
+## Classes
 
-- **Base class** = `Pickup : MonoBehaviour`. The touch code (`OnTriggerEnter2D`, `GetComponent`, `Destroy`) is written once, here. It has two virtual methods:
-  - `protected virtual void Apply(PlayerController player)`: what happens to the player. The default part makes the player flash in the pickup's color.
-  - `public virtual void Animate()`: the pickup pulses.
-- **Protected fields** the children use: `amount`, `color`, `gameManager`
-- **Child classes** (each overrides `Apply` and calls `base.Apply()`):
-  - `HealthPack` (green circle): `Heal(amount)`
-  - `Mine` (red circle): `TakeDamage(amount)`
-  - `ScoreOrb` (rainbow spiral): `AddScore(amount)`; it also overrides `Animate()` to spin and cycle its color
-- **Polymorphism** = `PickupSpawner` keeps every live pickup in one `List<Pickup>` and calls `Animate()` on each, and picks new ones from a `Pickup[]` array
+| Class | Its job |
+|-------|---------|
+| `PlayerController` | The white square: movement, aiming, shooting, health |
+| `Weapon` | Data class with the stats of the weapon |
+| `Bullet` | The white circle projectile |
+| `Enemy` | The white triangle that chases the player |
+| `EnemySpawner` | Spawns triangles at the screen edges, faster over time |
+| `Pickup` | Abstract base class: touch code, lifetime, pulse animation |
+| `HealthPack` | Green circle: heals the player |
+| `Mine` | Red circle: damages the player |
+| `ScoreOrb` | Rainbow spiral: bonus score, spins and cycles its color |
+| `PickupSpawner` | Places random pickups and animates them all through one list |
+| `GameManager` | Score, on-screen text, game over and restart |
 
-## Other scripts
-
-- `Bullet` – the white circle projectile
-- `EnemySpawner` – spawns triangles at the screen edges, faster over time
-- `PickupSpawner` – places a random pickup inside the arena and animates them all through a `List<Pickup>`
-- `GameManager` – score, HUD text, game over and restart
-- `Editor/CrusadeAbstractBuilder` – editor-only helper that generates the shape sprites, the rainbow spiral, prefabs and scene (menu: **Crusade Abstract → Build Game Scene**)
+`IDamageable` is the interface. `Assets/Editor/CrusadeAbstractBuilder.cs` is an editor-only helper that generates the sprites, prefabs and scene. It is not part of the running game.
 
 ## How to run
 
