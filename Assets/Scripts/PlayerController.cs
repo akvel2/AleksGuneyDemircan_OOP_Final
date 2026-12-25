@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 // WASD / arrow keys to move, mouse to aim, left click or Space to shoot.
 // ROLE: PROTECTED VALUE = Health (guarded between 0 and maxHealth)
 
-public class PlayerController : MonoBehaviour
+public class PlayerController : MonoBehaviour, IDamageable
 {
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 6f;
@@ -123,7 +123,7 @@ public class PlayerController : MonoBehaviour
         body.position = ClampToScreen(body.position);
     }
 
-    // Called by an Enemy -> DECREASES health
+    // Promised by IDamageable. Called by an Enemy or a Mine -> DECREASES health
     public void TakeDamage(int amount)
     {
         if (!IsAlive)
@@ -141,7 +141,7 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    // Called by a HealthPickup -> INCREASES health
+    // Called by a HealthPack -> INCREASES health
     public void Heal(int amount)
     {
         if (!IsAlive)
@@ -152,7 +152,7 @@ public class PlayerController : MonoBehaviour
         Health = Health + amount;
     }
 
-    // Called by every Pickup (in the base class Pickup.Apply): flash in the pickup's color
+    // Called by every Pickup (in the base class Pickup): flash in the pickup's color
     public void Flash(Color color)
     {
         flashColor = color;
@@ -199,7 +199,7 @@ public class PlayerController : MonoBehaviour
         Vector2 spawnPosition = (Vector2)transform.position + direction * 0.5f;
 
         Bullet bullet = Instantiate(bulletPrefab, spawnPosition, Quaternion.identity);
-        bullet.Launch(direction, weapon.BulletSpeed, weapon.Damage);
+        bullet.Launch(direction, weapon.BulletSpeed, weapon.Damage, this);
     }
 
     private Vector2 GetAimDirection()

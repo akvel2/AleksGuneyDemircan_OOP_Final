@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // CHILD CLASS of Pickup: the psychedelic rainbow orb. Touch it for bonus score.
-// It overrides TWO virtual methods: Apply() and Animate().
+// It overrides TWO methods: Apply() (abstract, it must) and Animate() (virtual, it wants to).
 
 public class ScoreOrb : Pickup
 {
@@ -21,6 +21,5 @@ public class ScoreOrb : Pickup
     protected override void Apply(PlayerController player)
     {
         gameManager.AddScore(amount);   // gameManager is a protected field from Pickup
-        base.Apply(player);             // flash in whatever color the orb has right now
     }
 }

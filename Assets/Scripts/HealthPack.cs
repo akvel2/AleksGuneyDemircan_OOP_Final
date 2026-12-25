@@ -6,6 +6,5 @@ public class HealthPack : Pickup
     protected override void Apply(PlayerController player)
     {
         player.Heal(amount);     // amount is a protected field from Pickup
-        base.Apply(player);      // then the parent's part: flash in green
     }
 }

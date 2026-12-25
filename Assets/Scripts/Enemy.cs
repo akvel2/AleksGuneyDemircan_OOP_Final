@@ -4,7 +4,7 @@ using UnityEngine;
 // A white triangle that chases the player. When it touches the player
 // it removes health from the player and destroys itself.
 
-public class Enemy : MonoBehaviour
+public class Enemy : MonoBehaviour, IDamageable
 {
     [SerializeField] private float moveSpeed = 2.5f;
     [SerializeField] private int maxHitPoints = 2;
@@ -88,15 +88,15 @@ public class Enemy : MonoBehaviour
         body.MoveRotation(angle);
     }
 
-    // Called by a Bullet
-    public void TakeHit(int damage)
+    // Promised by IDamageable. Called by a Bullet
+    public void TakeDamage(int amount)
     {
         if (IsDead)
         {
             return;
         }
 
-        HitPoints = HitPoints - damage;
+        HitPoints = HitPoints - amount;
         flashTimer = hitFlashTime;
 
         if (IsDead)

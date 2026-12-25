@@ -6,6 +6,5 @@ public class Mine : Pickup
     protected override void Apply(PlayerController player)
     {
         player.TakeDamage(amount);
-        base.Apply(player);      // then the parent's part: flash in red
     }
 }

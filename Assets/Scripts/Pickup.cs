@@ -1,10 +1,11 @@
 using UnityEngine;
 
-// BASE CLASS for everything the player can touch on the ground.
+// ABSTRACT BASE CLASS for everything the player can touch on the ground.
 // The touch code (OnTriggerEnter2D, GetComponent, Destroy) is written ONCE, here.
 // The child classes (HealthPack, Mine, ScoreOrb) only say what happens in Apply().
+// abstract: a plain "Pickup" can never exist in the game, only its children can.
 
-public class Pickup : MonoBehaviour
+public abstract class Pickup : MonoBehaviour
 {
     // protected: hidden from other scripts, but the CHILD classes can use them
     [SerializeField] protected int amount = 25;
@@ -50,14 +51,12 @@ public class Pickup : MonoBehaviour
         if (player != null && player.IsAlive)
         {
             Apply(player);          // runs the CHILD's version of Apply
+            player.Flash(color);    // shared by all: flash in this pickup's color
             Destroy(gameObject);
         }
     }
 
-    // VIRTUAL: what happens to the player. Each child overrides it.
-    // The default (shared) part: the player flashes in this pickup's color.
-    protected virtual void Apply(PlayerController player)
-    {
-        player.Flash(color);
-    }
+    // ABSTRACT: what happens to the player. It has no body here,
+    // so every child MUST override it (virtual = may, abstract = must).
+    protected abstract void Apply(PlayerController player);
 }
